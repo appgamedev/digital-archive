@@ -76,12 +76,12 @@ npm run build
 2. Copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings → API).
 3. Apply the schema — either:
    - **CLI:** `npx supabase link --project-ref <ref>` then `npx supabase db push`, or
-   - **Dashboard:** SQL Editor → run `supabase/migrations/20261209000001_schema.sql`, then `…000002_rls_and_storage.sql`.
+   - **Dashboard:** SQL Editor → run the files in `supabase/migrations/` in order (`…0001_schema`, `…0002_rls_and_storage`, `…0003_harden_functions`).
 4. *(Optional)* load starter content: run `supabase/seed.sql` in the SQL editor. Remember the songs are placeholders.
 5. Auth → URL Configuration: set Site URL to your domain and add `https://<domain>/auth/callback` as a redirect URL.
 6. Start the app and **create the first account at `/login` → Create account. The first user ever is automatically a Super Administrator.** Everyone after that is a Contributor until promoted at `/admin/users`.
 
-Migrations are idempotent and were tested against Postgres 16 (including RLS behaviour, role self‑promotion prevention, and revision logging).
+Migrations are idempotent and were tested against Postgres 16 (including RLS behaviour, role self‑promotion prevention, and revision logging). Extensions live in the `extensions` schema, and the SECURITY DEFINER helpers used by RLS and triggers live in a non-exposed `private` schema so they can't be called through the REST API; only `public.increment_song_view` is intentionally public.
 
 ### Schema overview
 

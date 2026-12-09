@@ -3,9 +3,11 @@
 --  Postgres / Supabase. Run with `supabase db push` or paste into SQL editor.
 -- ════════════════════════════════════════════════════════════════════════
 
-create extension if not exists "pgcrypto";
-create extension if not exists "pg_trgm";
-create extension if not exists "unaccent";
+-- Supabase convention: extensions live in the `extensions` schema.
+create schema if not exists extensions;
+create extension if not exists "pgcrypto" with schema extensions;
+create extension if not exists "pg_trgm"  with schema extensions;
+create extension if not exists "unaccent" with schema extensions;
 
 -- ─── Enums ──────────────────────────────────────────────────────────────
 do $$ begin
@@ -52,7 +54,7 @@ exception when duplicate_object then null; end $$;
 
 -- ─── Helpers ────────────────────────────────────────────────────────────
 create or replace function public.touch_updated_at() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin new.updated_at = now(); return new; end $$;
 
 -- ─── users (profiles linked to auth.users) ──────────────────────────────
@@ -465,13 +467,13 @@ end $$;
 
 -- ─── Indexes ────────────────────────────────────────────────────────────
 create index if not exists songs_search_idx        on public.songs using gin(search_doc);
-create index if not exists songs_title_ti_trgm     on public.songs using gin(title_ti gin_trgm_ops);
-create index if not exists songs_title_tr_trgm     on public.songs using gin(title_translit gin_trgm_ops);
+create index if not exists songs_title_ti_trgm     on public.songs using gin(title_ti extensions.gin_trgm_ops);
+create index if not exists songs_title_tr_trgm     on public.songs using gin(title_translit extensions.gin_trgm_ops);
 create index if not exists songs_artist_idx        on public.songs(artist_id);
 create index if not exists songs_year_idx          on public.songs(release_year);
-create index if not exists artists_name_trgm       on public.artists using gin(name_en gin_trgm_ops);
-create index if not exists artists_name_ti_trgm    on public.artists using gin(name_ti gin_trgm_ops);
-create index if not exists vocabulary_word_trgm    on public.vocabulary using gin(word_ti gin_trgm_ops);
+create index if not exists artists_name_trgm       on public.artists using gin(name_en extensions.gin_trgm_ops);
+create index if not exists artists_name_ti_trgm    on public.artists using gin(name_ti extensions.gin_trgm_ops);
+create index if not exists vocabulary_word_trgm    on public.vocabulary using gin(word_ti extensions.gin_trgm_ops);
 create index if not exists lyrics_song_idx         on public.lyrics(song_id);
 create index if not exists translations_lyric_idx  on public.translations(lyric_id);
 create index if not exists submissions_status_idx  on public.submissions(status, created_at desc);
@@ -479,7 +481,7 @@ create index if not exists submissions_status_idx  on public.submissions(status,
 -- ─── Search RPC (Tigrinya script + transliteration + English) ───────────
 create or replace function public.search_archive(q text, max_results int default 20)
 returns table (kind text, id uuid, slug text, title text, subtitle text, rank real)
-language sql stable as $$
+language sql stable set search_path = public, extensions as $$
   with term as (select trim(q) as t)
   select 'song', s.id, s.slug, s.title_ti, coalesce(s.title_translit,'') || ' · ' || a.name_en,
          greatest(similarity(s.title_ti, t), similarity(coalesce(s.title_translit,''), t),
