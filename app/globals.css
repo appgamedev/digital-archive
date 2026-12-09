@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 251 247 239; /* cream-50 */
+    --foreground: 26 24 22; /* charcoal-900 */
+    --surface: 246 239 225; /* cream-100 */
+    --muted: 104 96 88;
+    --line: 224 208 174; /* cream-300 */
+    --accent: 116 25 43; /* burgundy-600 */
+    --accent-foreground: 251 247 239;
+    --gold: 176 138 62; /* brass-500 */
+    --font-serif: "Cormorant Garamond", "Noto Serif Ethiopic";
+    --font-sans: "Inter", "Noto Sans Ethiopic";
+    color-scheme: light;
+  }
+  .dark {
+    --background: 18 17 16;
+    --foreground: 240 232 216;
+    --surface: 30 27 25;
+    --muted: 168 158 143;
+    --line: 60 53 47;
+    --accent: 201 120 130;
+    --accent-foreground: 18 17 16;
+    --gold: 217 191 127;
+    color-scheme: dark;
+  }
+
+  html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+  body { @apply bg-background text-foreground font-sans antialiased; }
+  h1, h2, h3, h4 { @apply font-serif tracking-tight; }
+  ::selection { background: rgb(var(--accent) / 0.2); }
+  :focus-visible { outline: 2px solid rgb(var(--gold)); outline-offset: 2px; }
+
+  /* Ethiopic script needs a little more line-height than Latin. */
+  [lang="ti"] { font-family: "Noto Serif Ethiopic", "Abyssinica SIL", serif; line-height: 1.9; }
+}
+
+@layer components {
+  .eyebrow { @apply text-[0.7rem] uppercase tracking-eyebrow text-gold font-sans font-medium; }
+  .rule { @apply h-px w-full bg-line; }
+  .card { @apply rounded-sm border border-line bg-surface/60; }
+  .link-underline { @apply underline decoration-gold/50 underline-offset-4 hover:decoration-accent transition-colors; }
+  .field { @apply w-full rounded-sm border border-line bg-background px-3 py-2 text-sm outline-none focus:border-gold; }
+  .label { @apply mb-1 block text-xs font-medium uppercase tracking-wider text-muted; }
+
+  /* Paper grain overlay for hero sections (pure CSS, no image download). */
+  .grain::after {
+    content: "";
+    position: absolute; inset: -50%;
+    pointer-events: none;
+    background-image: radial-gradient(rgb(0 0 0 / 0.06) 1px, transparent 1px);
+    background-size: 3px 3px;
+    opacity: .5;
+    @apply animate-grain;
+  }
+
+  /* Decorative pattern inspired by Asmara modernist balcony grilles. */
+  .asmara-pattern {
+    background-image:
+      linear-gradient(90deg, rgb(var(--gold) / .18) 1px, transparent 1px),
+      linear-gradient(rgb(var(--gold) / .18) 1px, transparent 1px),
+      radial-gradient(circle at 50% 50%, rgb(var(--gold) / .22) 0 2px, transparent 3px);
+    background-size: 28px 28px, 28px 28px, 28px 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
