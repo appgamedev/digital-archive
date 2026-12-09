@@ -41,23 +41,50 @@ export function LyricsViewer({
   annotations,
   songTitle,
   artistName,
+  initialVersion = 0,
+  initialLine = null,
 }: {
   versions: LyricVersion[];
   annotations: Annotation[];
   songTitle: string;
   artistName: string;
+  initialVersion?: number;
+  initialLine?: number | null;
 }) {
-  const [vi, setVi] = useState(0);
+  const [vi, setVi] = useState(Math.min(Math.max(initialVersion, 0), versions.length - 1));
   const [mode, setMode] = useState<Mode>("all");
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActive] = useState<number | null>(initialLine);
   const v = versions[vi];
   const rows = Math.max(v.original.length, v.translit.length, v.english.length);
   const lineNotes = useMemo(() => new Set(annotations.filter((a) => a.line_index !== null).map((a) => a.line_index)), [annotations]);
   const shown = annotations.filter((a) => active === null || a.line_index === active || a.line_index === null);
 
+  const picker =
+    versions.length > 1 ? (
+      <label className="flex items-center gap-2 text-sm">
+        <span className="text-muted">Version</span>
+        <select
+          className="field w-auto py-1"
+          value={vi}
+          onChange={(e) => {
+            setVi(Number(e.target.value));
+            setActive(null);
+          }}
+        >
+          {versions.map((x, i) => (
+            <option key={i} value={i}>
+              {x.label}
+              {x.rights === "short_excerpt" ? " (excerpt)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
+
   if (v.rights === "link_only") {
     return (
       <div className="card p-6">
+        {picker && <div className="mb-4">{picker}</div>}
         <p className="eyebrow mb-2">Lyrics</p>
         <p className="text-sm text-muted">
           The full text of this song is not reproduced here. Read it from an authorized source:
@@ -101,19 +128,22 @@ export function LyricsViewer({
             </button>
           ))}
         </div>
-        {versions.length > 1 && (
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Version</span>
-            <select className="field w-auto py-1" value={vi} onChange={(e) => setVi(Number(e.target.value))}>
-              {versions.map((x, i) => (
-                <option key={i} value={i}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {picker}
       </div>
+
+      {v.rights === "short_excerpt" && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-gold/50 bg-gold/5 px-4 py-3 text-sm">
+          <p>
+            <span className="font-medium">Excerpt</span> — {v.original.length === 1 ? "one line" : `${v.original.length} lines`} quoted for translation and
+            commentary{v.rightsHolder ? `. © ${v.rightsHolder}` : ""}.
+          </p>
+          {v.externalUrl && (
+            <a href={v.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+              Hear the full song <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-10 lg:grid-cols-[1fr_300px]">
         <div role="tabpanel" className={cn("grid gap-8", visible.length === 3 && "md:grid-cols-3", visible.length === 2 && "md:grid-cols-2")}>

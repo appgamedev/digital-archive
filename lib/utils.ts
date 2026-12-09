@@ -37,3 +37,10 @@ export const RIGHTS_LABEL: Record<string, string> = {
 
 /** Rights under which a full lyric card may be generated and downloaded. */
 export const CARD_ALLOWED_RIGHTS = new Set(["owned_by_submitter", "licensed", "public_domain"]);
+
+/**
+ * Short excerpts are quoted for commentary and translation only. Keep them to
+ * a tiny portion of a song; the same limit is enforced by a database
+ * constraint (supabase/migrations/…0004_short_excerpts.sql).
+ */
+export const MAX_EXCERPT_LINES = 2;

@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { submitContribution, type SubmissionState } from "@/app/actions/submissions";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, MAX_EXCERPT_LINES } from "@/lib/utils";
 
 const TYPES = [
   ["missing_song", "Missing song", "A song that should be in the archive."],
@@ -81,6 +81,23 @@ export function ContributeForm({ defaultType, defaultSong, defaultArtist, songs,
         {err("body") && <p className="mt-1 text-xs text-red-700">{err("body")}</p>}
       </div>
 
+      {type === "lyrics" && rights === "short_excerpt" && (
+        <div className="space-y-4 rounded-sm border border-gold/40 p-4">
+          <p className="text-sm text-muted">
+            For an excerpt, put at most {MAX_EXCERPT_LINES} lines in the box above, add your translation and explain what they mean. Please check the words against the recording.
+          </p>
+          <div>
+            <label className="label" htmlFor="extra_translation">English translation of those lines</label>
+            <textarea id="extra_translation" name="extra_translation" rows={MAX_EXCERPT_LINES} className="field min-h-0" />
+          </div>
+          <div>
+            <label className="label" htmlFor="extra_note">What the lines mean</label>
+            <textarea id="extra_note" name="extra_note" className="field min-h-[80px]" />
+            {err("extra_note") && <p className="mt-1 text-xs text-red-700">{err("extra_note")}</p>}
+          </div>
+        </div>
+      )}
+
       {(RIGHTS_TYPES.has(type) || type === "missing_song") && (
         <Field label="Source URL (authorized source, recording, or reference)" name="source_url" type="url" placeholder="https://" error={err("source_url")} />
       )}
@@ -93,11 +110,11 @@ export function ContributeForm({ defaultType, defaultSong, defaultArtist, songs,
             <option value="owned_by_submitter">I am the rights holder (writer / performer / photographer)</option>
             <option value="licensed">I have written permission from the rights holder</option>
             <option value="public_domain">The material is in the public domain</option>
-            <option value="short_excerpt">A short excerpt for commentary only</option>
+            <option value="short_excerpt">A short excerpt (1–2 lines) with my translation and explanation</option>
             <option value="link_only">I&apos;m only sharing a link to an authorized source</option>
           </select>
           {err("rights") && <p className="text-xs text-red-700">{err("rights")}</p>}
-          {rights && rights !== "public_domain" && rights !== "link_only" && (
+          {rights && rights !== "public_domain" && rights !== "link_only" && rights !== "short_excerpt" && (
             <div>
               <label className="label" htmlFor="rights_statement">How do you hold or obtain permission?</label>
               <textarea id="rights_statement" name="rights_statement" className="field min-h-[80px]" placeholder="e.g. I wrote these lyrics; or: permission granted by … on … (email available on request)" />

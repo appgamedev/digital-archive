@@ -332,7 +332,7 @@ export async function getPlaylists() {
 /* ─── Global search ─────────────────────────────────────────────────────── */
 
 export type SearchHit = {
-  kind: "song" | "artist" | "word" | "theme" | "story";
+  kind: "song" | "lyric" | "artist" | "word" | "theme" | "story";
   href: string;
   title: string;
   subtitle: string;
@@ -384,6 +384,15 @@ export async function searchArchive(q: string, limit = 30): Promise<SearchHit[]>
       if (matches(q, [x.title, x.title_ti, x.dek, x.topic]))
         hits.push({ kind: "story", href: `/stories/${x.slug}`, title: x.title, subtitle: x.topic ?? "Story", score: score(q, x.title) });
     });
+  (await searchLyrics(q, 20)).forEach((h) =>
+    hits.push({
+      kind: "lyric",
+      href: `/music/${h.song.slug}?v=${encodeURIComponent(h.versionLabel)}&line=${h.lineIndex}#lyrics`,
+      title: h.ti ?? h.la ?? "",
+      subtitle: [h.en && `“${h.en}”`, h.song.title_ti, h.song.artist.name_en].filter(Boolean).join(" · "),
+      score: h.score,
+    }),
+  );
   return hits.sort((x, y) => y.score - x.score).slice(0, limit);
 }
 
@@ -403,4 +412,65 @@ export async function getDecades() {
   const map = new Map<number, number>();
   views.forEach((s) => s.decadeValue && map.set(s.decadeValue, (map.get(s.decadeValue) ?? 0) + 1));
   return [...map.entries()].sort((x, y) => x[0] - y[0]).map(([decade, count]) => ({ decade, count }));
+}
+
+/* ─── Lyric line search ─────────────────────────────────────────────────── */
+
+export type LyricHit = {
+  song: SongView;
+  versionLabel: string;
+  rights: string;
+  lineIndex: number;
+  ti: string | null;
+  la: string | null;
+  en: string | null;
+  createdAt: string;
+  score: number;
+};
+
+/**
+ * Searches published lyric lines (Tigrinya, transliteration, English
+ * translation). With no query, returns the most recently added lines so the
+ * page has something to browse.
+ */
+export async function searchLyrics(q: string, limit = 60): Promise<LyricHit[]> {
+  const a = await loadArchive();
+  const views = new Map((await getSongViews()).map((s) => [s.id, s]));
+  const published = a.lyrics.filter((l) => l.is_published && l.rights !== "link_only" && l.lines.length > 0);
+  const groups = new Map<string, typeof published>();
+  published.forEach((l) => {
+    const k = `${l.song_id}::${l.version_label}`;
+    groups.set(k, [...(groups.get(k) ?? []), l]);
+  });
+
+  const hits: LyricHit[] = [];
+  for (const group of groups.values()) {
+    const song = views.get(group[0].song_id);
+    if (!song) continue;
+    const orig = group.find((l) => l.script === "ethiopic") ?? group[0];
+    const lat = group.find((l) => l.script === "latin" && l !== orig);
+    const tr = a.translations.find((t) => t.is_published && group.some((g) => g.id === t.lyric_id) && t.language === "en");
+    const n = Math.max(orig.lines.length, lat?.lines.length ?? 0);
+    for (let i = 0; i < n; i++) {
+      const ti = orig.script === "ethiopic" ? (orig.lines[i] ?? null) : null;
+      const la = lat?.lines[i] ?? (orig.script === "latin" ? (orig.lines[i] ?? null) : null);
+      const en = tr?.lines[i] ?? null;
+      if (q && !matches(q, [ti, la, en])) continue;
+      hits.push({
+        song,
+        versionLabel: orig.version_label,
+        rights: orig.rights,
+        lineIndex: i,
+        ti,
+        la,
+        en,
+        createdAt: orig.created_at,
+        score: q ? Math.max(score(q, ti), score(q, la), score(q, en)) : 0,
+      });
+      if (!q) break; // browsing: one line per version is enough
+    }
+  }
+  return hits
+    .sort((x, y) => (q ? y.score - x.score : y.createdAt.localeCompare(x.createdAt)))
+    .slice(0, limit);
 }

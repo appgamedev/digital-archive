@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/music", label: "Music", ti: "ደርፍታት" },
+  { href: "/lyrics", label: "Lyrics" },
   { href: "/artists", label: "Artists", ti: "ደረፍቲ" },
   { href: "/themes", label: "Themes" },
   { href: "/dictionary", label: "Dictionary", ti: "መዝገበ ቃላት" },

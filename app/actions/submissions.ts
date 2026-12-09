@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { MAX_EXCERPT_LINES } from "@/lib/utils";
 
 const TYPES = [
   "missing_song",
@@ -35,14 +36,25 @@ const schema = z
     extra_title_translit: z.string().trim().max(200).optional().default(""),
     extra_artist_name: z.string().trim().max(200).optional().default(""),
     extra_year: z.string().trim().max(20).optional().default(""),
+    extra_translation: z.string().trim().max(1000).optional().default(""),
+    extra_note: z.string().trim().max(3000).optional().default(""),
   })
   .superRefine((v, ctx) => {
     if (NEEDS_RIGHTS.has(v.type) && !v.rights)
       ctx.addIssue({ code: "custom", path: ["rights"], message: "Tell us what rights you have to share this material." });
-    if (NEEDS_RIGHTS.has(v.type) && v.rights && v.rights !== "public_domain" && v.rights !== "link_only" && v.rights_statement.length < 10)
+    if (NEEDS_RIGHTS.has(v.type) && v.rights && v.rights !== "public_domain" && v.rights !== "link_only" && v.rights !== "short_excerpt" && v.rights_statement.length < 10)
       ctx.addIssue({ code: "custom", path: ["rights_statement"], message: "Briefly describe how you hold or obtained permission." });
     if (v.rights === "link_only" && !v.source_url)
       ctx.addIssue({ code: "custom", path: ["source_url"], message: "Link-only submissions need the URL of the authorized source." });
+    if (v.type === "lyrics" && v.rights === "short_excerpt") {
+      const n = v.body.split("\n").filter((l) => l.trim()).length;
+      if (n === 0 || n > MAX_EXCERPT_LINES)
+        ctx.addIssue({ code: "custom", path: ["body"], message: `A short excerpt is 1–${MAX_EXCERPT_LINES} lines. Put your explanation in the box below.` });
+      if (!v.source_url)
+        ctx.addIssue({ code: "custom", path: ["source_url"], message: "Link to where the full song can be heard or read." });
+      if (v.extra_note.length < 20)
+        ctx.addIssue({ code: "custom", path: ["extra_note"], message: "Explain what the lines mean — excerpts are shared for commentary." });
+    }
     if (v.type === "missing_song" && !v.extra_title_ti && !v.extra_title_translit)
       ctx.addIssue({ code: "custom", path: ["extra_title_ti"], message: "Give the song title in Tigrinya or transliteration." });
   });
@@ -125,6 +137,8 @@ export async function submitContribution(_prev: SubmissionState, form: FormData)
       artist_name: v.extra_artist_name || undefined,
       year: v.extra_year || undefined,
       source_url: v.source_url || undefined,
+      translation: v.extra_translation || undefined,
+      note: v.extra_note || undefined,
     },
   });
   if (error) return { ok: false, message: `Could not save your submission: ${error.message}` };

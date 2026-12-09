@@ -6,7 +6,7 @@ import { getSuggestionIndex, searchArchive } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Search", robots: { index: false } };
 
-const KIND = { song: "Songs", artist: "Artists", word: "Dictionary", theme: "Themes", story: "Stories" } as const;
+const KIND = { song: "Songs", lyric: "Lyric lines", artist: "Artists", word: "Dictionary", theme: "Themes", story: "Stories" } as const;
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
@@ -32,7 +32,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   {list.map((h) => (
                     <li key={h.href}>
                       <Link href={h.href} className="flex items-baseline justify-between gap-4 py-3 hover:text-accent">
-                        <span lang={k === "song" || k === "word" ? "ti" : undefined} className="font-serif text-xl">{h.title}</span>
+                        <span lang={k === "song" || k === "word" || k === "lyric" ? "ti" : undefined} className="font-serif text-xl">{h.title}</span>
                         <span className="truncate text-sm text-muted">{h.subtitle}</span>
                       </Link>
                     </li>

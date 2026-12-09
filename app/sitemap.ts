@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/supabase/config";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const a = await loadArchive();
   const u = (p: string) => `${SITE_URL}${p}`;
-  const statics = ["", "/music", "/artists", "/themes", "/decades", "/playlists", "/dictionary", "/stories", "/reels", "/contribute", "/about"];
+  const statics = ["", "/music", "/lyrics", "/artists", "/themes", "/decades", "/playlists", "/dictionary", "/stories", "/reels", "/contribute", "/about"];
   return [
     ...statics.map((p) => ({ url: u(p), changeFrequency: "weekly" as const, priority: p === "" ? 1 : 0.7 })),
     ...a.songs.map((s) => ({ url: u(`/music/${s.slug}`), lastModified: s.updated_at, priority: 0.8 })),

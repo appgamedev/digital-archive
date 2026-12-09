@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readTable } from "@/lib/admin/data";
 import { ActionForm, ConfirmButton } from "@/components/admin/action-form";
-import { deleteAnnotation, deleteLyric, deleteTranslation, saveAnnotation, saveLyric, saveTranslation } from "@/app/admin/actions";
+import { deleteAnnotation, deleteLyric, deleteTranslation, saveAnnotation, saveExcerpt, saveLyric, saveTranslation } from "@/app/admin/actions";
 import { VerificationBadge } from "@/components/verification-badge";
 import { STATUS_OPTIONS } from "@/lib/admin/entities";
 import { isDemoMode } from "@/lib/data";
-import { RIGHTS_LABEL } from "@/lib/utils";
+import { MAX_EXCERPT_LINES, RIGHTS_LABEL } from "@/lib/utils";
 import type { Lyric, Translation, Annotation, VerificationStatus } from "@/lib/types";
 
 const KINDS = [["expression", "Romantic expression"], ["metaphor", "Metaphor"], ["cultural_reference", "Cultural reference"], ["emotional_meaning", "Emotional meaning"], ["untranslatable", "No direct English equivalent"]];
@@ -76,6 +76,45 @@ export default async function LyricsAdmin({ params }: { params: Promise<{ entity
           Only publish lyrics that are owned by the submitter, licensed, public domain, or a short excerpt for commentary — or store a link to an authorized source. Never paste lyrics scraped from other websites.
         </p>
       </header>
+
+      <section className="rounded-sm border border-gold/50 bg-gold/5 p-5">
+        <h2 className="text-2xl">Add a short excerpt</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          Quote at most {MAX_EXCERPT_LINES} lines, only to explain or translate them. Always credit the songwriter or performer and link to where the full song
+          can be heard or read. Don&apos;t paste a whole verse or chorus. Do not copy unattributed text from comments or posts; check it against the recording.
+        </p>
+        <div className="mt-5">
+          <ActionForm action={saveExcerpt.bind(null, id)} submitLabel="Add excerpt" disabled={isDemoMode}>
+            <div className="grid gap-3 md:grid-cols-3">
+              <div>
+                <label className="label" htmlFor="ex-ti">Tigrinya (1–{MAX_EXCERPT_LINES} lines) *</label>
+                <textarea id="ex-ti" name="lines_ti" rows={MAX_EXCERPT_LINES} lang="ti" className="field min-h-0 font-ethiopic text-lg" required />
+              </div>
+              <div>
+                <label className="label" htmlFor="ex-la">Transliteration</label>
+                <textarea id="ex-la" name="lines_la" rows={MAX_EXCERPT_LINES} className="field min-h-0 italic" />
+              </div>
+              <div>
+                <label className="label" htmlFor="ex-en">English translation</label>
+                <textarea id="ex-en" name="lines_en" rows={MAX_EXCERPT_LINES} className="field min-h-0" />
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="ex-note">What the lines mean *</label>
+              <textarea id="ex-note" name="note" className="field min-h-[80px]" placeholder="Explain the imagery, expressions or emotion in these lines." required />
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div><label className="label" htmlFor="ex-credit">Credit: songwriter / performer *</label><input id="ex-credit" name="rights_holder" className="field" required /></div>
+              <div><label className="label" htmlFor="ex-src">Link to the full song *</label><input id="ex-src" name="external_url" type="url" placeholder="https://… (official recording or authorized source)" className="field" required /></div>
+              <div><label className="label" htmlFor="ex-by">Contributor credit</label><input id="ex-by" name="contributor_name" className="field" /></div>
+              <div><label className="label" htmlFor="ex-tr">Translator</label><input id="ex-tr" name="translator_name" className="field" /></div>
+              <div><label className="label" htmlFor="ex-label">Label</label><input id="ex-label" name="version_label" defaultValue="Excerpt" className="field" /></div>
+              <div><label className="label">Verification</label><StatusSelect /></div>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_published" defaultChecked /> Publish on the song page</label>
+          </ActionForm>
+        </div>
+      </section>
 
       <section>
         <h2 className="mb-4 text-2xl">Lyric versions</h2>

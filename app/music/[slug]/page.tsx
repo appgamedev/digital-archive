@@ -35,6 +35,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 function buildVersions(lyrics: Lyric[], translations: Translation[]): LyricVersion[] {
   const labels = [...new Set(lyrics.map((l) => l.version_label))];
+  const order = (l: string) => {
+    const r = lyrics.find((x) => x.version_label === l)?.rights;
+    return r === "link_only" ? 2 : r === "short_excerpt" ? 1 : 0;
+  };
+  labels.sort((a, b) => order(a) - order(b));
   return labels.map((label) => {
     const group = lyrics.filter((l) => l.version_label === label);
     const orig = group.find((l) => l.script === "ethiopic") ?? group[0];
@@ -56,8 +61,9 @@ function buildVersions(lyrics: Lyric[], translations: Translation[]): LyricVersi
   });
 }
 
-export default async function SongPage({ params }: { params: Params }) {
+export default async function SongPage({ params, searchParams }: { params: Params; searchParams: Promise<{ v?: string; line?: string }> }) {
   const { slug } = await params;
+  const sp = await searchParams;
   const data = await getSong(slug);
   if (!data) notFound();
   const { song, lyrics, translations, annotations, references, related } = data;
@@ -154,7 +160,14 @@ export default async function SongPage({ params }: { params: Params }) {
           <section id="lyrics" aria-labelledby="lyrics-h" className="scroll-mt-24">
             <h2 id="lyrics-h" className="mb-6 text-3xl">Lyrics &amp; translation</h2>
             {versions.length > 0 ? (
-              <LyricsViewer versions={versions} annotations={annotations} songTitle={song.title_ti} artistName={song.artist.name_en} />
+              <LyricsViewer
+                versions={versions}
+                annotations={annotations}
+                songTitle={song.title_ti}
+                artistName={song.artist.name_en}
+                initialVersion={Math.max(0, versions.findIndex((x) => x.label === sp.v))}
+                initialLine={sp.line && /^\d+$/.test(sp.line) ? Number(sp.line) : null}
+              />
             ) : (
               <div className="card p-6 text-sm">
                 <p>No lyrics have been published for this song.</p>

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireEditor, requireSuperAdmin } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { ENTITIES } from "@/lib/admin/entities";
-import { slugify } from "@/lib/utils";
+import { MAX_EXCERPT_LINES, slugify } from "@/lib/utils";
 
 const DEMO_ERROR = "Demo mode: connect Supabase to save changes.";
 const MAX_IMAGE = 6 * 1024 * 1024;
@@ -132,8 +132,12 @@ export async function saveLyric(songId: string, _p: ActionState, form: FormData)
   const external_url = str(form, "external_url") || null;
   if (!rights) return { error: "Choose the rights basis." };
   if (rights === "link_only" && !external_url) return { error: "Link-only lyrics need an authorized source URL." };
-  if (rights === "short_excerpt" && lines(str(form, "lines")).filter(Boolean).length > 4)
-    return { error: "A short excerpt should be at most 4 lines." };
+  if (rights === "short_excerpt") {
+    if (trimTrailingEmpty(lines(str(form, "lines"))).length > MAX_EXCERPT_LINES)
+      return { error: `A short excerpt can be at most ${MAX_EXCERPT_LINES} lines.` };
+    if (!external_url) return { error: "Excerpts need a source link where the full song can be heard or read (e.g. the official recording)." };
+    if (!str(form, "rights_holder")) return { error: "Credit the songwriter or performer in “Rights holder”." };
+  }
   const id = str(form, "id") || null;
   const row = {
     song_id: songId,
@@ -156,6 +160,85 @@ export async function saveLyric(songId: string, _p: ActionState, form: FormData)
   revalidateTag("archive");
   revalidatePath("/", "layout");
   return { ok: true, message: "Lyric version saved." };
+}
+
+/**
+ * One-step excerpt entry: Tigrinya lines (1–2), optional transliteration and
+ * English translation, a commentary note, a credit and a source link.
+ */
+export async function saveExcerpt(songId: string, _p: ActionState, form: FormData): Promise<ActionState> {
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const { sb, session } = await requireEditor();
+  const ti = trimTrailingEmpty(lines(str(form, "lines_ti")));
+  const la = trimTrailingEmpty(lines(str(form, "lines_la")));
+  const en = trimTrailingEmpty(lines(str(form, "lines_en")));
+  const note = str(form, "note");
+  const credit = str(form, "rights_holder");
+  const source = str(form, "external_url");
+  const status = str(form, "verification_status") || "needs_review";
+  const publish = form.get("is_published") === "on";
+  const label = str(form, "version_label") || "Excerpt";
+
+  if (ti.length === 0 || ti.some((l) => !l)) return { error: "Enter 1–2 lines of the excerpt in Tigrinya script, with no blank lines." };
+  if (ti.length > MAX_EXCERPT_LINES) return { error: `An excerpt can be at most ${MAX_EXCERPT_LINES} lines.` };
+  if (la.length > ti.length || en.length > ti.length) return { error: "Transliteration and translation can't have more lines than the excerpt." };
+  if (!credit) return { error: "Credit the songwriter or performer." };
+  if (!/^https?:\/\//.test(source)) return { error: "Add a link where the full song can be heard or read (e.g. the official recording)." };
+  if (note.length < 20) return { error: "Add a short note on what the lines mean — excerpts are shared for commentary." };
+  if (status === "verified" && en.length && !session.profile?.speaks_tigrinya)
+    return { error: "Only reviewers marked as qualified Tigrinya speakers can verify a translation." };
+
+  const base = {
+    song_id: songId,
+    version_label: label,
+    rights: "short_excerpt",
+    rights_holder: credit,
+    permission_note: "Short excerpt quoted for commentary and translation.",
+    external_url: source,
+    contributor_name: str(form, "contributor_name") || null,
+    verification_status: status,
+    is_published: publish,
+    submitted_by: session.userId,
+  };
+  const orig = await sb.from("lyrics").insert({ ...base, script: "ethiopic", lines: ti }).select("id").single();
+  if (orig.error) return { error: orig.error.message };
+  const cleanup = async (msg: string) => {
+    await sb.from("lyrics").delete().eq("id", orig.data.id); // cascades to its translation
+    return { error: msg };
+  };
+  if (la.length) {
+    const r = await sb.from("lyrics").insert({ ...base, script: "latin", lines: la });
+    if (r.error) return cleanup(r.error.message);
+  }
+  if (en.length) {
+    const r = await sb.from("translations").insert({
+      lyric_id: orig.data.id,
+      language: "en",
+      lines: en,
+      translator_name: str(form, "translator_name") || str(form, "contributor_name") || null,
+      is_original_work: true,
+      verification_status: status,
+      is_published: publish,
+      ...(status === "verified" ? { reviewed_by: session.userId, reviewed_at: new Date().toISOString() } : {}),
+    });
+    if (r.error) return cleanup(r.error.message);
+  }
+  const ann = await sb.from("lyric_annotations").insert({
+    song_id: songId,
+    line_index: null,
+    kind: "emotional_meaning",
+    term_ti: null,
+    term_translit: null,
+    body: note,
+    author_name: str(form, "contributor_name") || null,
+    verification_status: status,
+  });
+  if (ann.error) return cleanup(ann.error.message);
+
+  revalidatePath(`/admin/songs/${songId}/lyrics`);
+  revalidateTag("archive");
+  revalidatePath("/", "layout");
+  return { ok: true, message: publish ? "Excerpt added and published." : "Excerpt added (unpublished)." };
 }
 
 export async function deleteLyric(songId: string, lyricId: string) {

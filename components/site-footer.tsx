@@ -17,6 +17,7 @@ export function SiteFooter({ demo }: { demo: boolean }) {
         <nav aria-label="Archive" className="grid gap-2 text-sm">
           <p className="eyebrow">Archive</p>
           <Link href="/music">Music library</Link>
+          <Link href="/lyrics">Lyrics search</Link>
           <Link href="/artists">Artists</Link>
           <Link href="/themes">Romantic themes</Link>
           <Link href="/decades">Decades</Link>
